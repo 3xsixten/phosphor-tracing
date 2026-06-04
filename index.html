@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>PHOSPHOR TRACING // PATTERN_RETRIEVAL_OS</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=JetBrains+Mono:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0a0f0d;
+    --bg2:#070b09;
+    --ink:#33ff66;
+    --ink-soft:#2bd957;
+    --dim:#113311;
+    --mid:#1c5c33;
+    --hot:#c8ffd6;
+    --warn:#ff5544;
+    --warn-soft:#ffa07a;
+    --mono:'JetBrains Mono','Share Tech Mono','Courier New',monospace;
+    --disp:'VT323','Share Tech Mono','Courier New',monospace;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(120% 120% at 50% 0%, #0d1512 0%, #05080a 60%, #020403 100%);
+    color:var(--ink);
+    font-family:var(--mono);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:18px;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+    cursor: crosshair;
+  }
+
+  /* ---------- MONITOR / BEZEL ---------- */
+  .console{
+    width:100%;
+    max-width:1100px;
+    background:linear-gradient(180deg,#161b18,#0c100e 55%,#05080a);
+    border-radius:26px;
+    padding:18px;
+    box-shadow:
+      0 0 0 2px #1f2a24,
+      0 0 0 8px #0a0d0b,
+      0 30px 80px -20px rgba(0,0,0,.9),
+      0 0 120px -30px rgba(51,255,102,.25);
+    position:relative;
+    transition:transform .04s linear;
+  }
+  .console::before{
+    content:"";
+    position:absolute; inset:10px;
+    border-radius:20px;
+    box-shadow: inset 0 0 0 1px rgba(51,255,102,.06);
+    pointer-events:none;
+  }
+  .console.shake{ animation:shake .42s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes shake{
+    10%,90%{ transform:translate(-2px,1px) }
+    20%,80%{ transform:translate(4px,-2px) }
+    30%,50%,70%{ transform:translate(-6px,2px) }
+    40%,60%{ transform:translate(6px,-1px) }
+  }
+
+  /* ---------- SCREEN GLASS ---------- */
+  .screen{
+    position:relative;
+    border-radius:18px;
+    overflow:hidden;
+    background:
+      radial-gradient(130% 110% at 50% 50%, #0c1310 0%, #0a0f0d 55%, #060a08 100%);
+    padding:18px 20px 22px;
+    box-shadow:
+      inset 0 0 60px rgba(0,0,0,.9),
+      inset 0 0 14px rgba(51,255,102,.10);
+    animation:flicker 6s infinite steps(60);
+  }
+  .screen.warn::before{
+    content:""; position:absolute; inset:0; border-radius:18px;
+    box-shadow: inset 0 0 60px rgba(255,85,68,.45), inset 0 0 0 1px rgba(255,85,68,.35);
+    pointer-events:none; z-index:7;
+    animation:warnpulse 1s infinite ease-in-out;
+  }
+  @keyframes warnpulse{
+    0%,100%{ opacity:.55 } 50%{ opacity:.95 }
+  }
+  @keyframes flicker{
+    0%,100%{ filter:brightness(1) }
+    49.6%{ filter:brightness(1) }
+    49.9%{ filter:brightness(1.12) }
+    50.2%{ filter:brightness(.9) }
+    50.5%{ filter:brightness(1) }
+    87%{ filter:brightness(1) }
+    87.3%{ filter:brightness(.84) }
+    87.6%{ filter:brightness(1.08) }
+    87.9%{ filter:brightness(1) }
+  }
+  .screen::after{
+    content:""; position:absolute; inset:0; border-radius:18px;
+    background:radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%);
+    box-shadow: inset 0 0 90px rgba(0,0,0,.7);
+    pointer-events:none; z-index:6;
+  }
+  .scanlines{
+    position:absolute; inset:0; z-index:5; pointer-events:none;
+    background:
+      linear-gradient(rgba(255,255,255,.025), rgba(0,0,0,0) 2px),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0px, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px);
+    background-size:100% 100%, 100% 3px;
+    mix-blend-mode:multiply;
+    animation:scan 8s linear infinite;
+  }
+  .scanlines::before{
+    content:""; position:absolute; left:0; right:0; top:-40%; height:30%;
+    background:linear-gradient(180deg, rgba(120,255,160,.05), transparent);
+    animation:roll 7s linear infinite;
+  }
+  @keyframes scan{ from{ background-position:0 0,0 0 } to{ background-position:0 0,0 6px } }
+  @keyframes roll{ from{ transform:translateY(0) } to{ transform:translateY(520%) } }
+
+  .ui{ position:relative; z-index:4; }
+
+  /* ---------- HEADER ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px; flex-wrap:wrap;
+    border-bottom:1px solid rgba(51,255,102,.18);
+    padding-bottom:10px; margin-bottom:14px;
+  }
+  .sys{
+    font-family:var(--disp); font-size:clamp(14px,2.2vw,21px);
+    letter-spacing:1px; color:var(--ink);
+    text-shadow:0 0 8px rgba(51,255,102,.55);
+  }
+  .opbar{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .op{ display:flex; align-items:center; gap:6px; font-size:11px; letter-spacing:2px; color:var(--ink-soft); }
+  .op b{ color:var(--hot); font-weight:400; }
+  .led{ display:inline-flex; align-items:center; gap:8px; font-size:11px; letter-spacing:2px; color:var(--ink-soft); }
+  .dot{ width:9px;height:9px;border-radius:50%;background:var(--ink);
+    box-shadow:0 0 10px var(--ink),0 0 20px rgba(51,255,102,.6); animation:pulse 1.6s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }
+  .rank-pill{
+    padding:3px 9px; border:1px solid rgba(51,255,102,.4); border-radius:4px;
+    font-family:var(--disp); font-size:14px; letter-spacing:2px; color:var(--hot);
+    background:rgba(51,255,102,.07);
+    text-shadow:0 0 6px rgba(51,255,102,.5);
+  }
+
+  /* ---------- BODY LAYOUT ---------- */
+  .stage{ display:flex; gap:18px; align-items:stretch; }
+  @media (max-width:820px){ .stage{ flex-direction:column; } }
+
+  .gridwrap{ position:relative; flex:0 0 auto; }
+  .canvas-shell{
+    position:relative;
+    width:min(58vw,460px); aspect-ratio:1/1;
+    border:1px solid rgba(51,255,102,.25);
+    border-radius:8px;
+    box-shadow:0 0 30px -8px rgba(51,255,102,.35), inset 0 0 30px rgba(0,0,0,.6);
+    background:#060a08; overflow:hidden;
+  }
+  @media (max-width:820px){ .canvas-shell{ width:min(86vw,460px); margin:0 auto; } }
+  canvas{ display:block; width:100%; height:100%; touch-action:none; }
+  .corner{ position:absolute; width:14px;height:14px; border:2px solid var(--ink);
+    opacity:.7; filter:drop-shadow(0 0 4px var(--ink)); }
+  .corner.tl{ top:6px;left:6px; border-right:0;border-bottom:0 }
+  .corner.tr{ top:6px;right:6px; border-left:0;border-bottom:0 }
+  .corner.bl{ bottom:6px;left:6px; border-right:0;border-top:0 }
+  .corner.br{ bottom:6px;right:6px; border-left:0;border-top:0 }
+
+  .bar-track{ height:6px; margin-top:10px; background:rgba(51,255,102,.10);
+    border:1px solid rgba(51,255,102,.18); border-radius:3px; overflow:hidden; position:relative; }
+  .bar-fill{ height:100%; width:0%; background:linear-gradient(90deg,var(--mid),var(--ink));
+    box-shadow:0 0 12px var(--ink); transition:width .06s linear; }
+  .bar-fill.warn{ background:linear-gradient(90deg,#7a1f1f,var(--warn));
+    box-shadow:0 0 12px var(--warn); }
+  .bar-label{ font-size:9px; letter-spacing:2px; color:var(--mid); margin-top:6px;
+    display:flex; justify-content:space-between; }
+  .bar-label .v{ color:var(--ink); }
+  .bar-label.warn .v{ color:var(--warn-soft); }
+
+  .flash{
+    position:absolute; inset:0; z-index:8; display:flex; align-items:center; justify-content:center;
+    pointer-events:none; opacity:0; text-align:center; padding:10px;
+    font-family:var(--disp); letter-spacing:2px;
+  }
+  .flash.show{ opacity:1; }
+  .flash .big{ font-size:clamp(22px,5vw,42px); }
+  .flash .sub{ font-size:13px; letter-spacing:3px; margin-top:6px; opacity:.85; }
+  .flash.ok{ color:var(--hot); text-shadow:0 0 18px var(--ink),0 0 40px rgba(51,255,102,.7); }
+  .flash.bad{ color:#eafff0; text-shadow:0 0 14px var(--ink); animation:glitchtext .12s steps(2) infinite; }
+  .flash.rank{ color:var(--hot); text-shadow:0 0 22px var(--ink); }
+  @keyframes glitchtext{
+    0%{ transform:translate(0,0); }
+    50%{ transform:translate(-3px,1px) skewX(-2deg); text-shadow:3px 0 #9dff5a,-3px 0 #0a0f0d; }
+    100%{ transform:translate(2px,-1px); }
+  }
+
+  /* ---------- SIDEBAR ---------- */
+  .side{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:12px; }
+  .panel{
+    border:1px solid rgba(51,255,102,.18);
+    border-radius:8px;
+    background:linear-gradient(180deg, rgba(51,255,102,.045), rgba(51,255,102,.015));
+    padding:12px 14px;
+    box-shadow:inset 0 0 24px rgba(0,0,0,.5);
+  }
+  .panel h3{
+    margin:0 0 8px; font-family:var(--mono); font-size:10px; letter-spacing:3px;
+    color:var(--ink-soft); text-transform:uppercase; opacity:.8;
+    border-bottom:1px dashed rgba(51,255,102,.2); padding-bottom:6px;
+    display:flex; justify-content:space-between; align-items:baseline;
+  }
+  .panel h3 .meter{ color:var(--mid); font-size:9px; letter-spacing:2px; }
+  .phase{ font-family:var(--disp); font-size:30px; letter-spacing:2px;
+    text-shadow:0 0 12px rgba(51,255,102,.6); }
+  .cursorblink::after{ content:"_"; animation:blink 1s steps(1) infinite; }
+  @keyframes blink{ 50%{opacity:0} }
+  .prompt{ font-size:13px; line-height:1.5; color:var(--ink); min-height:40px; }
+  .muted{ color:var(--mid); }
+
+  .family-name{ font-family:var(--disp); font-size:24px; letter-spacing:2px; color:var(--hot);
+    text-shadow:0 0 10px var(--ink); }
+  .glyph-id{ font-family:var(--disp); font-size:42px; line-height:1; color:var(--ink);
+    text-shadow:0 0 16px var(--ink); }
+  .lore{ font-size:12px; line-height:1.5; color:var(--ink-soft); opacity:.9; margin-top:6px; }
+
+  .stats{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .stat{ text-align:left; }
+  .stat .num{ font-family:var(--disp); font-size:30px; line-height:1; color:var(--ink);
+    text-shadow:0 0 12px rgba(51,255,102,.6); }
+  .stat .lab{ font-size:9px; letter-spacing:2px; color:var(--mid); margin-top:3px; }
+
+  .integrity-track{ height:10px; margin-top:8px; background:rgba(51,255,102,.08);
+    border:1px solid rgba(51,255,102,.2); border-radius:5px; overflow:hidden; }
+  .integrity-fill{ height:100%; width:0%; background:linear-gradient(90deg,#1c5c33,var(--ink));
+    box-shadow:0 0 12px var(--ink); transition:width .5s cubic-bezier(.2,.9,.2,1); }
+
+  /* family registry (sidebar) */
+  .families{ display:flex; flex-direction:column; gap:6px; }
+  .fam-row{ display:flex; align-items:center; gap:8px; font-size:10px; letter-spacing:1.5px; }
+  .fam-row .fname{ flex:0 0 70px; color:var(--mid); }
+  .fam-row .glyphs{ display:flex; gap:4px; flex:1 1 auto; }
+  .fam-cell{
+    width:22px; height:22px; display:flex; align-items:center; justify-content:center;
+    border:1px solid rgba(51,255,102,.18); border-radius:4px;
+    font-family:var(--disp); font-size:18px; color:var(--dim);
+    background:rgba(51,255,102,.03);
+  }
+  .fam-cell.lit{
+    color:var(--hot); border-color:var(--ink);
+    background:rgba(51,255,102,.12);
+    text-shadow:0 0 8px var(--ink);
+  }
+  .fam-count{ flex:0 0 auto; color:var(--mid); font-size:10px; letter-spacing:1px; }
+  .fam-count.done{ color:var(--hot); }
+
+  /* ---------- LOG ---------- */
+  .log{
+    margin-top:14px; height:74px; overflow:hidden;
+    border-top:1px solid rgba(51,255,102,.15); padding-top:8px;
+    font-size:11.5px; line-height:1.45; color:var(--ink-soft);
+    display:flex; flex-direction:column; justify-content:flex-end;
+  }
+  .log div{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.9; }
+  .log .new{ color:var(--hot); }
+
+  /* ---------- CONTROLS ---------- */
+  .controls{
+    margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+  }
+  .btn{
+    font-family:var(--mono); font-size:12px; letter-spacing:2px; text-transform:uppercase;
+    color:var(--ink); background:linear-gradient(180deg,#0e1712,#0a120d);
+    border:1px solid rgba(51,255,102,.4); border-radius:7px;
+    padding:11px 16px; cursor:pointer; position:relative;
+    text-shadow:0 0 6px rgba(51,255,102,.5);
+    box-shadow:0 2px 0 #050807, 0 0 0 0 rgba(51,255,102,0);
+    transition:all .12s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btn:hover:not(:disabled){ background:linear-gradient(180deg,#14241a,#0d160f);
+    box-shadow:0 2px 0 #050807, 0 0 22px -2px rgba(51,255,102,.7); transform:translateY(-1px); }
+  .btn:active:not(:disabled){ transform:translateY(1px); box-shadow:0 0 0 #050807; }
+  .btn:disabled{ opacity:.32; cursor:not-allowed; filter:saturate(.4); }
+  .btn.primary{ border-color:var(--ink); background:linear-gradient(180deg,#16331f,#0c1c12);
+    box-shadow:0 2px 0 #04130a, 0 0 24px -4px rgba(51,255,102,.6); }
+  .btn.recall{ margin-left:auto; }
+  .btn.icon{ padding:11px 13px; }
+  @media (max-width:600px){ .btn.recall{ margin-left:0; } .controls .btn{ flex:1 1 auto; text-align:center; min-width:0;} }
+  .btn .k{ font-size:9px; opacity:.6; display:block; }
+
+  .toggle{
+    font-size:10px; letter-spacing:2px; color:var(--mid);
+    border:1px solid rgba(51,255,102,.2); border-radius:6px; padding:8px 10px;
+    cursor:pointer; background:transparent; user-select:none;
+  }
+  .toggle.on{ color:var(--ink); border-color:rgba(51,255,102,.5); text-shadow:0 0 6px rgba(51,255,102,.5); }
+
+  .hint{ font-size:10px; letter-spacing:1.5px; color:var(--mid); margin-top:10px; opacity:.8; }
+  ::selection{ background:rgba(51,255,102,.3); color:#eafff0; }
+
+  /* ---------- MODAL ---------- */
+  .modal-back{
+    position:fixed; inset:0; background:rgba(2,5,4,.85);
+    backdrop-filter:blur(4px) saturate(.7);
+    display:none; align-items:center; justify-content:center;
+    z-index:100; padding:18px;
+    animation:fadein .2s ease;
+  }
+  .modal-back.show{ display:flex; }
+  @keyframes fadein{ from{ opacity:0 } to{ opacity:1 } }
+  .modal{
+    width:100%; max-width:560px;
+    background:linear-gradient(180deg,#0c1310,#070b09);
+    border:1px solid rgba(51,255,102,.4);
+    border-radius:12px; padding:22px;
+    box-shadow:0 0 0 1px #0a0d0b, 0 0 60px -10px rgba(51,255,102,.5),
+      inset 0 0 30px rgba(51,255,102,.05);
+    color:var(--ink);
+    position:relative; overflow:hidden;
+    max-height:90vh; overflow-y:auto;
+  }
+  .modal::before{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0px, rgba(0,0,0,.18) 1px, transparent 1px, transparent 3px);
+  }
+  .modal > *{ position:relative; }
+  .modal h2{
+    font-family:var(--disp); font-size:28px; letter-spacing:2px;
+    text-shadow:0 0 12px var(--ink); margin:0 0 4px;
+    color:var(--hot);
+  }
+  .modal .sub{ font-size:11px; letter-spacing:3px; color:var(--mid); margin-bottom:18px; }
+  .modal p{ font-size:13px; line-height:1.6; color:var(--ink-soft); margin:0 0 10px; }
+  .modal .close{
+    position:absolute; top:12px; right:12px; z-index:2;
+    background:transparent; border:1px solid rgba(51,255,102,.35); color:var(--ink);
+    width:28px; height:28px; border-radius:4px; cursor:pointer;
+    font-family:var(--mono); font-size:14px; line-height:1;
+  }
+  .modal .close:hover{ background:rgba(51,255,102,.1); }
+  .modal label{ font-size:10px; letter-spacing:2px; color:var(--mid); display:block; margin:8px 0 6px; }
+  .modal input[type=text]{
+    width:100%; padding:12px 14px;
+    background:#050807; border:1px solid rgba(51,255,102,.3); border-radius:6px;
+    color:var(--hot); font-family:var(--mono); font-size:15px; letter-spacing:2px;
+    outline:none; text-shadow:0 0 6px rgba(51,255,102,.4);
+  }
+  .modal input[type=text]:focus{ border-color:var(--ink); box-shadow:0 0 0 2px rgba(51,255,102,.15); }
+  .modal .row{ display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+
+  /* leaderboard table */
+  .lb{ border-top:1px dashed rgba(51,255,102,.2); margin-top:14px; padding-top:12px; }
+  .lb h3{ font-size:10px; letter-spacing:3px; color:var(--ink-soft); margin:0 0 8px; opacity:.85; }
+  .lb-row{
+    display:grid; grid-template-columns:28px 1fr 50px 50px 70px;
+    gap:8px; padding:6px 4px; font-size:12px; align-items:center;
+    border-bottom:1px solid rgba(51,255,102,.06);
+  }
+  .lb-row.head{ color:var(--mid); font-size:9px; letter-spacing:2px; border-bottom:1px solid rgba(51,255,102,.18); }
+  .lb-row .rk{ color:var(--mid); font-family:var(--disp); font-size:16px; }
+  .lb-row .hd{ color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lb-row .va{ color:var(--hot); font-family:var(--disp); font-size:18px; }
+  .lb-row .dt{ color:var(--mid); font-size:10px; text-align:right; }
+  .lb-row.me{ background:rgba(51,255,102,.08); border-radius:4px; }
+  .lb-empty{ color:var(--mid); font-size:12px; text-align:center; padding:20px 0; }
+
+  /* progress grid in modal */
+  .pgrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px; }
+  .pcell{
+    padding:10px 12px; border:1px solid rgba(51,255,102,.18); border-radius:6px;
+    background:rgba(51,255,102,.03);
+  }
+  .pcell .pn{ font-family:var(--disp); font-size:26px; color:var(--ink); text-shadow:0 0 8px rgba(51,255,102,.5); line-height:1; }
+  .pcell .pl{ font-size:9px; letter-spacing:2px; color:var(--mid); margin-top:4px; }
+
+  /* rank ladder */
+  .ladder{ margin-top:10px; }
+  .rrow{
+    display:grid; grid-template-columns:80px 1fr 60px;
+    gap:8px; padding:6px 0; font-size:11px; letter-spacing:1px;
+    border-bottom:1px dotted rgba(51,255,102,.12);
+  }
+  .rrow .rn{ color:var(--ink); font-family:var(--disp); font-size:14px; letter-spacing:2px; }
+  .rrow.locked .rn{ color:var(--mid); }
+  .rrow .rb{ height:6px; background:rgba(51,255,102,.08); border-radius:3px; overflow:hidden; margin-top:5px; }
+  .rrow .rb i{ display:block; height:100%; background:linear-gradient(90deg,var(--mid),var(--ink)); box-shadow:0 0 8px var(--ink); }
+  .rrow .rc{ color:var(--mid); text-align:right; font-size:10px; }
+  .rrow.current{ background:rgba(51,255,102,.06); border-radius:4px; padding:6px 6px; }
+  .rrow.current .rn{ color:var(--hot); }
+
+  /* ---------- HELP modal extras ---------- */
+  .help-step{
+    display:flex; gap:14px; align-items:flex-start; margin:14px 0;
+    padding:10px 12px; border-left:2px solid var(--ink); background:rgba(51,255,102,.04);
+  }
+  .help-step .n{
+    flex:0 0 28px; height:28px; border:1px solid var(--ink); border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--disp); color:var(--hot); text-shadow:0 0 6px var(--ink);
+  }
+  .help-step .t b{ color:var(--hot); font-weight:400; text-shadow:0 0 6px rgba(51,255,102,.4); }
+</style>
+</head>
+<body>
+  <div class="console" id="console">
+    <div class="screen" id="screen">
+      <div class="scanlines"></div>
+      <div class="ui">
+
+        <!-- HEADER -->
+        <div class="topbar">
+          <div class="sys" id="sysline">SYS_STATUS: <span style="color:var(--hot)">OPERATIONAL</span> // PATTERN_RETRIEVAL_OS_v1.0.6</div>
+          <div class="opbar">
+            <div class="op">OP <b id="opHandle">—</b></div>
+            <div class="rank-pill" id="rankPill">RECRUIT</div>
+            <div class="led"><span class="dot"></span> LINK</div>
+          </div>
+        </div>
+
+        <!-- STAGE -->
+        <div class="stage">
+          <!-- GRID -->
+          <div class="gridwrap">
+            <div class="canvas-shell">
+              <canvas id="grid"></canvas>
+              <span class="corner tl"></span><span class="corner tr"></span>
+              <span class="corner bl"></span><span class="corner br"></span>
+              <div class="flash" id="flash"><div><div class="big" id="flashBig"></div><div class="sub" id="flashSub"></div></div></div>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="topBar"></div></div>
+            <div class="bar-label" id="topLabel"><span id="topName">PHASE</span> <span class="v" id="topVal">--</span></div>
+          </div>
+
+          <!-- SIDEBAR -->
+          <div class="side">
+            <div class="panel">
+              <h3><span>// Process State</span> <span class="meter" id="phaseMeta"></span></h3>
+              <div class="phase cursorblink" id="phaseLabel">STANDBY</div>
+              <div class="prompt" id="prompt">Awaiting boot sequence. Initialize the terminal to begin pattern retrieval.</div>
+            </div>
+
+            <div class="panel">
+              <h3><span>// Glyph Classification</span></h3>
+              <div style="display:flex; align-items:center; gap:14px;">
+                <div class="glyph-id" id="glyphId">∅</div>
+                <div>
+                  <div class="family-name" id="familyName">UNKNOWN</div>
+                  <div style="font-size:10px;letter-spacing:2px;color:var(--mid)">CLASSIFIED PATRON</div>
+                </div>
+              </div>
+              <div class="lore" id="lore">No glyph loaded into the retrieval buffer.</div>
+            </div>
+
+            <div class="panel">
+              <h3><span>// Patron Registry</span> <span class="meter" id="famMeter">0/7</span></h3>
+              <div class="families" id="familiesBox"></div>
+            </div>
+
+            <div class="panel">
+              <h3><span>// Diagnostics</span></h3>
+              <div class="stats">
+                <div class="stat"><div class="num" id="patrons">00</div><div class="lab">SESSION PATRONS</div></div>
+                <div class="stat"><div class="num" id="streak">00</div><div class="lab">RECALL STREAK</div></div>
+              </div>
+              <div style="font-size:10px;letter-spacing:2px;color:var(--mid);margin-top:12px">DATA INTEGRITY <span id="integTxt" style="float:right;color:var(--ink)">--%</span></div>
+              <div class="integrity-track"><div class="integrity-fill" id="integFill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOG -->
+        <div class="log" id="log"></div>
+
+      </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="controls">
+      <button class="btn primary" id="bootBtn">Initialize Boot Sequence<span class="k">[ENTER]</span></button>
+      <button class="btn" id="clearBtn" disabled>Clear Buffer<span class="k">[C]</span></button>
+      <button class="btn recall" id="recallBtn" disabled>Trigger Recall<span class="k">[SPACE]</span></button>
+      <button class="btn icon" id="statsBtn" title="Stats / Leaderboard">▦</button>
+      <button class="btn icon" id="helpBtn" title="How to play">?</button>
+      <button class="toggle on" id="sndBtn">SND ◼</button>
+    </div>
+    <div class="hint" id="hint">DRAG to trace · [SPACE] recall · [C] clear · [▦] leaderboard · [?] help</div>
+  </div>
+
+  <!-- ============ MODALS ============ -->
+
+  <!-- HANDLE PICKER -->
+  <div class="modal-back" id="handleModal">
+    <div class="modal">
+      <h2>OPERATOR IDENTIFICATION</h2>
+      <div class="sub">// REGISTRATION REQUIRED</div>
+      <p>The retrieval network requires a callsign. This name is stamped on every glyph you decode and posted alongside your scores.</p>
+      <label for="handleInput">HANDLE (3–14 chars)</label>
+      <input type="text" id="handleInput" maxlength="14" placeholder="ANON-0000" autocomplete="off" spellcheck="false" />
+      <div class="row">
+        <button class="btn primary" id="handleSave">Engage Identity</button>
+        <button class="btn" id="handleSkip">Use ANON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD / STATS -->
+  <div class="modal-back" id="statsModal">
+    <div class="modal">
+      <button class="close" id="statsClose">✕</button>
+      <h2>RETRIEVAL DOSSIER</h2>
+      <div class="sub">// LIFETIME SIGNAL ANALYSIS</div>
+
+      <div class="pgrid">
+        <div class="pcell"><div class="pn" id="dossierTotal">0</div><div class="pl">LIFETIME PATRONS</div></div>
+        <div class="pcell"><div class="pn" id="dossierStreak">0</div><div class="pl">BEST STREAK</div></div>
+        <div class="pcell"><div class="pn" id="dossierSession">0</div><div class="pl">LONGEST SESSION</div></div>
+        <div class="pcell"><div class="pn" id="dossierRank">RECRUIT</div><div class="pl">CURRENT RANK</div></div>
+      </div>
+
+      <div class="lb">
+        <h3>// RANK LADDER</h3>
+        <div class="ladder" id="ladder"></div>
+      </div>
+
+      <div class="lb">
+        <h3>// LOCAL LEADERBOARD (TOP RUNS ON THIS DEVICE)</h3>
+        <div id="lbBody"></div>
+      </div>
+
+      <div class="lb">
+        <h3>// BROADCAST</h3>
+        <p style="font-size:12px">Post your best run to the network. Other operators see it on X and can challenge your score.</p>
+        <div class="row">
+          <button class="btn primary" id="shareX">Post Best Run to X</button>
+          <button class="btn" id="copyScore">Copy Score Card</button>
+          <button class="btn" id="resetData" style="margin-left:auto; border-color:rgba(255,85,68,.5); color:var(--warn-soft)">Wipe Local Data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOW TO PLAY -->
+  <div class="modal-back" id="helpModal">
+    <div class="modal">
+      <button class="close" id="helpClose">✕</button>
+      <h2>HOW TO PLAY</h2>
+      <div class="sub">// FIELD MANUAL v1.0.6</div>
+
+      <p><b style="color:var(--hot)">The pitch:</b> A memory game dressed up like a 1980s hacking terminal. Each round, the screen flashes an ASCII symbol drawn from glowing dots. You memorize the shape, the symbol vanishes into static, and you redraw it from memory.</p>
+
+      <div class="help-step"><div class="n">1</div><div class="t"><b>STORE</b> — The screen flashes a glyph (like <b>@</b>, <b>#</b>, <b>X</b>) built from lit-up dots on an 8×8 grid. You have ~1.5 seconds to memorize <i>which dots are lit</i>. Pretend it's LEGO blocks on a board.</div></div>
+
+      <div class="help-step"><div class="n">2</div><div class="t"><b>CORRUPT</b> — The glyph shatters into random characters. The shape is hidden in noise. Hold the pattern in your head.</div></div>
+
+      <div class="help-step"><div class="n">3</div><div class="t"><b>TRACE</b> — A timer starts. Drag your finger or mouse across the grid to light up the dots you remember. Drag over an active dot to erase it. The <b>Clear Buffer</b> button wipes everything if you mess up. If the timer expires, the screen pulses red as a warning — but you can still recall.</div></div>
+
+      <div class="help-step"><div class="n">4</div><div class="t"><b>RECALL</b> — Press <b>Trigger Recall</b>. If your trace matches the glyph above 85%, the screen stabilizes and the patron is decoded. Below that, signal lost — round resets.</div></div>
+
+      <p style="margin-top:14px"><b style="color:var(--hot)">Glyph families:</b> Each symbol belongs to a clan — Spiral, Lattice, Crossbar, Ghost, Stellar. The Patron Registry tracks which ones you've decoded.</p>
+
+      <p><b style="color:var(--hot)">Rank up:</b> Lifetime patrons unlock harder difficulty tiers (Recruit → Operator → Cipher → Archivist → Ghost → Oracle). Higher ranks mean faster flashes and tighter timers.</p>
+
+      <div class="row">
+        <button class="btn primary" id="helpClose2">Got it</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================
+   PHOSPHOR TRACING v2 — leaderboard, ranks, timer, families
+   ============================================================ */
+(() => {
+  "use strict";
+
+  // ---- glyph atlas ----
+  const pat = rows => rows.join('').split('').map(c => c === '#' ? 1 : 0);
+  const GLYPHS = {
+    '@': { family:'SPIRAL', famFull:'SPIRAL FAMILY', lore:'Recursive containment node. The signal that folds endlessly into itself.',
+      bits: pat(['.######.','#......#','#.####.#','#.#..#.#','#.#.##.#','#.#....#','#.....##','.#####..']) },
+    '#': { family:'LATTICE', famFull:'LATTICE FAMILY', lore:'Structural mesh anchor. Holds the surrounding memory grid together.',
+      bits: pat(['..#..#..','..#..#..','########','..#..#..','..#..#..','########','..#..#..','..#..#..']) },
+    'X': { family:'CROSSBAR', famFull:'CROSSBAR FAMILY', lore:'Intersection marker. The exact coordinate where two truths cross.',
+      bits: pat(['##....##','.##..##.','..####..','...##...','...##...','..####..','.##..##.','##....##']) },
+    'H': { family:'CROSSBAR', famFull:'CROSSBAR FAMILY', lore:'Twin-pillar bridge. A crossbar binding two parallel columns of light.',
+      bits: pat(['.##..##.','.##..##.','.##..##.','.######.','.######.','.##..##.','.##..##.','.##..##.']) },
+    '?': { family:'GHOST', famFull:'GHOST FAMILY', lore:'Unresolved query. A pattern that has forgotten its own name.',
+      bits: pat(['.######.','##....##','.....##.','....##..','...##...','...##...','........','...##...']) },
+    '&': { family:'GHOST', famFull:'GHOST FAMILY', lore:'Tangled conjunction. Two ghosts caught holding hands in the static.',
+      bits: pat(['..###...','.##.##..','.##.##..','..###...','.###.##.','##..###.','##...##.','.####.##']) },
+    '*': { family:'STELLAR', famFull:'STELLAR FAMILY', lore:'Collapsed star. Radiates equally bright from every axis at once.',
+      bits: pat(['...##...','#..##..#','.#.##.#.','..####..','..####..','.#.##.#.','#..##..#','...##...']) },
+  };
+  const KEYS = Object.keys(GLYPHS);
+  const FAMILIES = ['SPIRAL','LATTICE','CROSSBAR','GHOST','STELLAR'];
+  const FAM_MEMBERS = {};
+  FAMILIES.forEach(f => FAM_MEMBERS[f] = KEYS.filter(k => GLYPHS[k].family === f));
+
+  const STATIC_POOL = '01#@&%$*?!/\\|<>=+-~^XHKMW{}[]:;.';
+  const MONO = "'JetBrains Mono','Courier New',monospace";
+
+  // ---- ranks ----
+  const RANKS = [
+    { name:'RECRUIT',   needs:0,   storeMs:1500, traceS:14, threshold:0.85 },
+    { name:'OPERATOR',  needs:10,  storeMs:1300, traceS:12, threshold:0.85 },
+    { name:'CIPHER',    needs:25,  storeMs:1100, traceS:10, threshold:0.85 },
+    { name:'ARCHIVIST', needs:50,  storeMs:950,  traceS:8.5,threshold:0.86 },
+    { name:'GHOST',     needs:100, storeMs:800,  traceS:7,  threshold:0.88 },
+    { name:'ORACLE',    needs:200, storeMs:650,  traceS:6,  threshold:0.90 },
+  ];
+  function rankForTotal(total){
+    let r = RANKS[0];
+    for (const tier of RANKS) if (total >= tier.needs) r = tier;
+    return r;
+  }
+  function rankIdx(name){ return RANKS.findIndex(r => r.name === name); }
+
+  // ---- persistence ----
+  const LS = {
+    handle:        'phosphor.handle',
+    totalPatrons:  'phosphor.totalPatrons',
+    bestStreak:    'phosphor.bestStreak',
+    longestSess:   'phosphor.longestSession',
+    familyDecoded: 'phosphor.familyDecoded',
+    scores:        'phosphor.scores',
+    seen:          'phosphor.seenHelp',
+    sound:         'phosphor.sound',
+  };
+  function getJSON(key, fallback){
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+    catch(e){ return fallback; }
+  }
+  function setJSON(key, val){
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){}
+  }
+
+  let DATA = {
+    handle:        getJSON(LS.handle, null),
+    totalPatrons:  getJSON(LS.totalPatrons, 0),
+    bestStreak:    getJSON(LS.bestStreak, 0),
+    longestSess:   getJSON(LS.longestSess, 0),
+    familyDecoded: getJSON(LS.familyDecoded, {}),  // { '@':2, '#':0, ... }
+    scores:        getJSON(LS.scores, []),         // [{handle,patrons,streak,rank,date}]
+    seenHelp:      getJSON(LS.seen, false),
+    sound:         getJSON(LS.sound, true),
+  };
+  KEYS.forEach(k => { if (DATA.familyDecoded[k] == null) DATA.familyDecoded[k] = 0; });
+
+  function saveAll(){
+    setJSON(LS.handle, DATA.handle);
+    setJSON(LS.totalPatrons, DATA.totalPatrons);
+    setJSON(LS.bestStreak, DATA.bestStreak);
+    setJSON(LS.longestSess, DATA.longestSess);
+    setJSON(LS.familyDecoded, DATA.familyDecoded);
+    setJSON(LS.scores, DATA.scores);
+    setJSON(LS.seen, DATA.seenHelp);
+    setJSON(LS.sound, DATA.sound);
+  }
+
+  // ---- DOM ----
+  const $ = id => document.getElementById(id);
+  const canvas = $('grid'), ctx = canvas.getContext('2d');
+  const consoleEl = $('console'), screenEl = $('screen'), flash = $('flash');
+  const bootBtn = $('bootBtn'), clearBtn = $('clearBtn'), recallBtn = $('recallBtn');
+  const sndBtn = $('sndBtn'), statsBtn = $('statsBtn'), helpBtn = $('helpBtn');
+
+  // ---- state ----
+  let W = 0, H = 0, cell = 0;
+  const N = 8;
+  let cells = new Array(N*N).fill(0).map(() => ({ v:0 }));
+  let pattern = new Array(N*N).fill(0);
+  let player  = new Array(N*N).fill(0);
+  let staticChars = new Array(N*N).fill('0');
+
+  let phase = 'idle';
+  let curKey = null, curRank = rankForTotal(DATA.totalPatrons);
+  let sessionPatrons = 0, streak = 0;
+  let started = false;
+  let phaseStart = 0, storeDur = 1500, traceDur = 14000;
+  let timers = [];
+  let staticTick = 0;
+  let successStart = 0, failStart = 0, lastIntegrity = 0;
+  let drawing = false, paintMode = 1, lastCell = -1;
+  let glitchSeed = 0;
+  let traceExpired = false;
+
+  // ---- audio ----
+  let audioOn = DATA.sound, AC = null;
+  function ensureAudio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; } } if(AC && AC.state==='suspended') AC.resume(); }
+  function blip(freq, dur=0.07, type='square', vol=0.06, slideTo=null){
+    if(!audioOn || !AC) return;
+    const t = AC.currentTime;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  }
+  let lastTick = 0;
+  function igniteSound(){ const now = performance.now(); if(now-lastTick>55){ lastTick=now; blip(420+Math.random()*220,0.04,'square',0.04); } }
+  function successSound(){ [392,523,659,784,1046].forEach((f,i)=> setTimeout(()=>blip(f,0.16,'triangle',0.07),i*80)); }
+  function failSound(){ blip(160,0.5,'sawtooth',0.09,40); setTimeout(()=>blip(90,0.4,'square',0.07,55),120); }
+  function bootSound(){ [220,0,330,0,440].forEach((f,i)=> f&&setTimeout(()=>blip(f,0.08,'square',0.05),i*90)); }
+  function warnSound(){ blip(260,0.18,'square',0.08,200); }
+  function rankSound(){ [523,659,784,1046,1318].forEach((f,i)=> setTimeout(()=>blip(f,0.18,'triangle',0.07),i*100)); }
+
+  // ---- log ----
+  const logEl = $('log');
+  function log(msg, isNew=true){
+    const d = document.createElement('div');
+    d.textContent = '> ' + msg;
+    if(isNew) d.className = 'new';
+    logEl.appendChild(d);
+    [...logEl.querySelectorAll('.new')].forEach(e=>{ if(e!==d) e.classList.remove('new'); });
+    while(logEl.children.length > 6) logEl.removeChild(logEl.firstChild);
+  }
+
+  // ---- sizing ----
+  function resize(){
+    const r = canvas.getBoundingClientRect();
+    if(r.width === 0) return;
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    canvas.width = Math.round(r.width*dpr);
+    canvas.height = Math.round(r.height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    W = r.width; H = r.height; cell = W/N;
+  }
+  window.addEventListener('resize', resize);
+
+  // ---- drawing helpers ----
+  function rr(x,y,w,h,r){
+    r = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+  function drawGridLines(){
+    ctx.strokeStyle = 'rgba(40,120,70,0.07)';
+    ctx.lineWidth = 1;
+    for(let i=0;i<=N;i++){
+      const p = Math.round(i*cell)+0.5;
+      ctx.beginPath(); ctx.moveTo(p,0); ctx.lineTo(p,H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,p); ctx.lineTo(W,p); ctx.stroke();
+    }
+  }
+  function drawPixel(col,row,v){
+    if(v<=0.02) return;
+    const pad = cell*0.10;
+    const x = col*cell+pad, y = row*cell+pad, s = cell-pad*2, rad = s*0.22;
+    const k = Math.min(1.8, v);
+    ctx.save();
+    ctx.shadowColor = 'rgba(51,255,120,0.9)';
+    ctx.shadowBlur = 10 + 26*k;
+    ctx.fillStyle = 'rgba(40,210,90,'+(0.26+0.32*Math.min(1,k))+')';
+    rr(x,y,s,s,rad); ctx.fill();
+    ctx.shadowBlur = 5 + 12*k;
+    ctx.fillStyle = 'rgba(95,255,150,'+(0.35+0.45*Math.min(1,k))+')';
+    rr(x+s*0.10, y+s*0.10, s*0.8, s*0.8, rad*0.8); ctx.fill();
+    if(k>0.6){
+      ctx.shadowBlur = 4 + 8*k;
+      ctx.fillStyle = 'rgba(205,255,215,'+(0.15+0.35*Math.min(1,(k-0.6)/1.2))+')';
+      rr(x+s*0.28, y+s*0.28, s*0.44, s*0.44, rad*0.6); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawChar(col,row,ch,alpha,bright){
+    const x = (col+0.5)*cell, y = (row+0.5)*cell;
+    ctx.save();
+    ctx.font = Math.floor(cell*0.68)+'px '+MONO;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    if(bright){ ctx.shadowColor='rgba(51,255,102,0.8)'; ctx.shadowBlur=9; }
+    ctx.fillStyle = (bright? 'rgba(140,255,165,' : 'rgba(46,170,86,') + alpha + ')';
+    ctx.fillText(ch, x, y);
+    ctx.restore();
+  }
+  function reseedStatic(full){
+    for(let i=0;i<N*N;i++){
+      if(full || Math.random()<0.6) staticChars[i] = STATIC_POOL[(Math.random()*STATIC_POOL.length)|0];
+    }
+  }
+
+  // ---- main render loop ----
+  let last = performance.now();
+  function frame(now){
+    const dt = Math.min(0.05, (now-last)/1000); last = now;
+    ctx.fillStyle = '#070b09';
+    ctx.fillRect(0,0,W,H);
+    drawGridLines();
+
+    staticTick += dt;
+    const reseedInterval = phase==='corrupt' ? 0.05 : 0.10;
+    if(staticTick > reseedInterval){ staticTick = 0; reseedStatic(false); }
+
+    if(phase==='store'){
+      const t = (now - phaseStart);
+      const ease = 1 - Math.exp(-dt*16);
+      const pulse = 0.92 + 0.18*Math.sin(now/120);
+      for(let i=0;i<N*N;i++){
+        const target = pattern[i] ? 1.05*pulse : 0;
+        cells[i].v += (target - cells[i].v)*ease;
+        drawPixel(i%N, (i/N)|0, cells[i].v);
+      }
+      const frac = Math.max(0, 1 - t/storeDur);
+      updateTopBar(frac, 'MEMORIZE', Math.max(0,(storeDur-t)/1000).toFixed(1)+'s', false);
+
+    } else if(phase==='corrupt'){
+      const ease = 1 - Math.exp(-dt*10);
+      for(let i=0;i<N*N;i++){
+        cells[i].v += (0 - cells[i].v)*ease;
+        const c = i%N, rrow=(i/N)|0;
+        if(cells[i].v>0.05) drawPixel(c,rrow,cells[i].v*0.5);
+        const a = 0.18 + 0.55*Math.random();
+        drawChar(c, rrow, staticChars[i], a, Math.random()<0.18);
+      }
+      updateTopBar(0,'CORRUPT','SIGNAL LOST',false);
+
+    } else if(phase==='relax'){
+      for(let i=0;i<N*N;i++){
+        if(Math.random()<0.5){
+          const c=i%N, rrow=(i/N)|0;
+          drawChar(c,rrow,staticChars[i], 0.05+0.07*Math.random(), false);
+        }
+      }
+      const ease = 1 - Math.exp(-dt*9);
+      for(let i=0;i<N*N;i++){
+        const target = player[i] ? 1.0 : 0;
+        cells[i].v += (target - cells[i].v)*ease;
+        drawPixel(i%N, (i/N)|0, cells[i].v);
+      }
+      // trace timer
+      const elapsed = now - phaseStart;
+      const left = Math.max(0, traceDur - elapsed);
+      const frac = left / traceDur;
+      if(left <= 0 && !traceExpired){
+        traceExpired = true;
+        screenEl.classList.add('warn');
+        warnSound();
+        $('prompt').innerHTML = '<b style="color:var(--warn-soft)">TIME EXPIRED</b> — signal degrading. Trigger recall now or clear buffer and retry.';
+        log('TIMER EXPIRED :: trace window collapsed — soft warning engaged');
+      }
+      updateTopBar(traceExpired? 1: frac, traceExpired?'OVERTIME':'TRACE',
+        traceExpired? 'SIGNAL DEGRADING' : (left/1000).toFixed(1)+'s',
+        traceExpired);
+
+    } else if(phase==='success'){
+      const t = (now - successStart)/1000;
+      const wave = -0.2 + t*1.4;
+      const staticFade = Math.max(0, 0.5 - t);
+      const ease = 1 - Math.exp(-dt*7);
+      for(let i=0;i<N*N;i++){
+        const c=i%N, rrow=(i/N)|0;
+        if(staticFade>0 && Math.random()<staticFade)
+          drawChar(c,rrow,staticChars[i], 0.05+0.15*Math.random(), false);
+        const target = pattern[i] ? 1.0 : 0;
+        cells[i].v += (target - cells[i].v)*ease;
+        const cx = (c+0.5)/N;
+        const d = Math.abs(cx - wave);
+        let v = cells[i].v;
+        if(pattern[i] && d<0.16) v += (0.16-d)*5.0;
+        drawPixel(c,rrow,v);
+      }
+      if(t>1.8){ afterSuccess(); }
+
+    } else if(phase==='locked'){
+      const pulse = 0.95 + 0.07*Math.sin(now/200);
+      for(let i=0;i<N*N;i++){
+        if(pattern[i]) drawPixel(i%N, (i/N)|0, 1.0*pulse);
+      }
+
+    } else if(phase==='fail'){
+      const t = (now - failStart)/1000;
+      glitchSeed += dt*60;
+      for(let i=0;i<N*N;i++){
+        const c=i%N, rrow=(i/N)|0;
+        const tear = Math.sin(rrow*1.7 + glitchSeed)*0.5;
+        const a = 0.25 + 0.6*Math.random();
+        ctx.save();
+        ctx.translate(tear * (Math.random()<0.5?6:0), 0);
+        drawChar(c,rrow,staticChars[i], a, Math.random()<0.4);
+        ctx.restore();
+      }
+      for(let k=0;k<6;k++){ drawPixel((Math.random()*N)|0,(Math.random()*N)|0, 1.2*Math.random()); }
+      if(t>1.0){ afterFail(); }
+
+    } else {
+      for(let i=0;i<N*N;i++){
+        if(Math.random()<0.25){
+          const c=i%N, rrow=(i/N)|0;
+          drawChar(c,rrow,staticChars[i], 0.04+0.06*Math.random(), false);
+        }
+        cells[i].v *= 0.9;
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function updateTopBar(frac, name, val, warn){
+    const fill = $('topBar');
+    fill.style.width = (Math.max(0,Math.min(1,frac))*100)+'%';
+    fill.classList.toggle('warn', !!warn);
+    $('topName').textContent = name;
+    $('topVal').textContent = val;
+    $('topLabel').classList.toggle('warn', !!warn);
+  }
+
+  // ============================================================
+  //  GAME LOGIC
+  // ============================================================
+  function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+  function setBtns(){
+    const relaxing = (phase==='relax');
+    clearBtn.disabled = !relaxing;
+    recallBtn.disabled = !relaxing;
+  }
+  function setPhaseLabel(txt){ $('phaseLabel').textContent = txt; }
+
+  function loadGlyph(){
+    curKey = KEYS[(Math.random()*KEYS.length)|0];
+    const g = GLYPHS[curKey];
+    pattern = g.bits.slice();
+    $('glyphId').textContent = curKey;
+    $('familyName').textContent = g.famFull;
+    $('lore').textContent = g.lore;
+  }
+
+  function startRound(){
+    clearTimers();
+    player = new Array(N*N).fill(0);
+    traceExpired = false;
+    screenEl.classList.remove('warn');
+    loadGlyph();
+
+    // difficulty: floor from rank, sharpened by streak
+    const tier = rankForTotal(DATA.totalPatrons);
+    storeDur = Math.max(550, tier.storeMs - streak*30);
+    traceDur = Math.max(4500, tier.traceS*1000 - streak*250);
+
+    phase = 'store'; phaseStart = performance.now(); setBtns();
+    setPhaseLabel('STORE');
+    $('phaseMeta').textContent = 'TIER · '+tier.name;
+    $('prompt').innerHTML = 'Flashing target glyph <b style="color:var(--hot)">'+escapeHtml(curKey)+'</b> — <b>'+GLYPHS[curKey].famFull+'</b>. Memorize the lit coordinates.';
+    $('integTxt').textContent = '--%'; $('integFill').style.width='0%';
+    log('STORE :: imprinting glyph "'+curKey+'" into phosphor lattice');
+    blip(660,0.06,'triangle',0.05);
+
+    timers.push(setTimeout(()=>{
+      phase='corrupt'; phaseStart=performance.now(); reseedStatic(true); setBtns();
+      setPhaseLabel('CORRUPT');
+      $('prompt').textContent = 'Signal destabilizing. Pattern shattered into digital static. Hold the shape in memory.';
+      log('CORRUPT :: coherence collapse — pattern obscured by noise');
+      blip(180,0.25,'sawtooth',0.05,90);
+
+      timers.push(setTimeout(()=>{
+        phase='relax'; phaseStart=performance.now(); setBtns();
+        setPhaseLabel('TRACE');
+        $('prompt').innerHTML = '<b style="color:var(--hot)">RE-TRACE</b> the glyph. Drag across the grid to ignite the cells you remember, then trigger recall before the timer runs out.';
+        log('RELAX :: input bus open — operator window '+(traceDur/1000).toFixed(1)+'s');
+        blip(520,0.05,'square',0.04);
+      }, 1200));
+    }, storeDur));
+  }
+
+  function triggerRecall(){
+    if(phase!=='relax') return;
+    clearTimers();
+    let tp=0, fp=0, fn=0;
+    for(let i=0;i<N*N;i++){
+      if(player[i] && pattern[i]) tp++;
+      else if(player[i] && !pattern[i]) fp++;
+      else if(!player[i] && pattern[i]) fn++;
+    }
+    const denom = (tp+fp+fn) || 1;
+    const acc = tp/denom;
+    lastIntegrity = Math.round(acc*100);
+    $('integTxt').textContent = lastIntegrity + '%';
+    $('integFill').style.width = lastIntegrity + '%';
+    setPhaseLabel('RECALL');
+    $('phaseLabel').classList.remove('cursorblink');
+    setBtns2(true);
+    screenEl.classList.remove('warn');
+
+    const tier = rankForTotal(DATA.totalPatrons);
+    if(acc > tier.threshold){
+      phase='success'; successStart=performance.now();
+      $('prompt').textContent = 'Convergence reached. Harmonic stabilization sweep engaged...';
+      log('RECALL :: attractor converged @ '+lastIntegrity+'% — STABILIZING', true);
+      successSound();
+      showFlash('ok','PATTERN STABILIZED','DATA INTEGRITY '+lastIntegrity+'%');
+    } else {
+      phase='fail'; failStart=performance.now();
+      $('prompt').textContent = 'Energy minimum missed. The signal could not resolve into a stored memory.';
+      log('RECALL :: divergence @ '+lastIntegrity+'% (need '+Math.round(tier.threshold*100)+'%) — SIGNAL LOST', true);
+      failSound();
+      consoleEl.classList.remove('shake'); void consoleEl.offsetWidth; consoleEl.classList.add('shake');
+      showFlash('bad','RECALL FAILED','SIGNAL LOST · '+lastIntegrity+'%');
+    }
+  }
+  function setBtns2(off){ if(off){ clearBtn.disabled=true; recallBtn.disabled=true; } }
+
+  function afterSuccess(){
+    phase = 'locked';
+    for(let i=0;i<N*N;i++){ cells[i].v = pattern[i]?1.0:0; player[i]=pattern[i]; }
+    $('integTxt').textContent = '100%'; $('integFill').style.width='100%';
+
+    sessionPatrons++; streak++;
+    DATA.totalPatrons++;
+    if(streak > DATA.bestStreak) DATA.bestStreak = streak;
+    if(sessionPatrons > DATA.longestSess) DATA.longestSess = sessionPatrons;
+    DATA.familyDecoded[curKey] = (DATA.familyDecoded[curKey]||0) + 1;
+    submitScore();
+    saveAll();
+
+    $('patrons').textContent = String(sessionPatrons).padStart(2,'0');
+    $('streak').textContent = String(streak).padStart(2,'0');
+    renderFamilies();
+    setPhaseLabel('LOCKED');
+    log('PATRON DECODED :: "'+curKey+'" filed under '+GLYPHS[curKey].famFull);
+
+    // family complete check (first time)
+    const fam = GLYPHS[curKey].family;
+    const famMembers = FAM_MEMBERS[fam];
+    const famDone = famMembers.every(k => (DATA.familyDecoded[k]||0) >= 1);
+    const famDoneFirst = famDone && famMembers.filter(k => (DATA.familyDecoded[k]||0) === 1 && k===curKey).length===1
+      && famMembers.filter(k => (DATA.familyDecoded[k]||0) >= 1).length === famMembers.length;
+    let famFlashed = false;
+    if(famDoneFirst){
+      famFlashed = true;
+      timers.push(setTimeout(()=>{
+        showFlash('rank','FAMILY COMPLETE','// '+fam+' ARCHIVED');
+        rankSound();
+      }, 900));
+    }
+
+    // rank promotion check
+    const newRank = rankForTotal(DATA.totalPatrons);
+    const rankedUp = newRank.name !== curRank.name && rankIdx(newRank.name) > rankIdx(curRank.name);
+    if(rankedUp){
+      curRank = newRank;
+      updateRankPill();
+      timers.push(setTimeout(()=>{
+        showFlash('rank','RANK PROMOTED','// '+newRank.name);
+        rankSound();
+        log('RANK PROMOTED :: clearance now '+newRank.name);
+      }, famFlashed ? 1900 : 900));
+    }
+
+    const holdMs = (rankedUp ? 2900 : (famFlashed ? 1900 : 1300));
+    timers.push(setTimeout(()=>{ hideFlash(); $('phaseLabel').classList.add('cursorblink'); startRound(); }, holdMs));
+  }
+
+  function afterFail(){
+    phase = 'cleared';
+    streak = 0;
+    $('streak').textContent = '00';
+    setPhaseLabel('RESET');
+    log('ROUND RESET :: reloading retrieval buffer');
+    timers.push(setTimeout(()=>{ hideFlash(); $('phaseLabel').classList.add('cursorblink'); startRound(); }, 700));
+  }
+
+  function clearBuffer(){
+    if(phase!=='relax') return;
+    player = new Array(N*N).fill(0);
+    log('BUFFER CLEARED :: operator trace wiped');
+    blip(300,0.05,'square',0.04);
+  }
+
+  function submitScore(){
+    // store one entry per session at peak; merge by keeping the best for current handle
+    const entry = {
+      handle: DATA.handle || 'ANON',
+      patrons: sessionPatrons,
+      streak: streak,
+      best: DATA.bestStreak,
+      rank: curRank.name,
+      date: Date.now(),
+    };
+    // keep top 10 distinct (overwrite previous from this session if higher)
+    DATA.scores = DATA.scores || [];
+    // remove any "live" session entries for this handle that we replace this run
+    DATA.scores = DATA.scores.filter(s => !(s.handle === entry.handle && s.session === SESSION_ID));
+    entry.session = SESSION_ID;
+    DATA.scores.push(entry);
+    DATA.scores.sort((a,b)=> (b.patrons - a.patrons) || (b.streak - a.streak) || (a.date - b.date));
+    if(DATA.scores.length > 10) DATA.scores.length = 10;
+  }
+
+  // ---- boot ----
+  function boot(){
+    ensureAudio();
+    if(!DATA.handle){ openHandleModal(); return; }
+    if(phase!=='idle' && phase!=='boot'){ clearTimers(); hideFlash(); }
+    started = true; phase = 'boot';
+    sessionPatrons = 0; streak = 0;
+    curRank = rankForTotal(DATA.totalPatrons);
+    updateRankPill();
+    $('patrons').textContent='00'; $('streak').textContent='00';
+    bootBtn.textContent = 'Re-Boot System';
+    bootBtn.querySelector('.k')?.remove();
+    setPhaseLabel('BOOT');
+    $('hint').textContent = 'DRAG to trace · [SPACE] recall · [C] clear · [▦] stats · [?] help';
+    bootSound();
+    const lines = [
+      'PATTERN_RETRIEVAL_OS v1.0.6 — phosphor subsystem online',
+      'authenticated operator :: '+DATA.handle,
+      'mounting /dev/crt0 ... OK',
+      'calibrating phosphor decay constants ... OK',
+      'loading glyph attractor weights ['+KEYS.length+' patrons] ... OK',
+      'clearance level :: '+curRank.name+' — ready to retrieve'
+    ];
+    logEl.innerHTML='';
+    let i=0;
+    const step = () => {
+      if(i<lines.length){ log(lines[i++], true); timers.push(setTimeout(step, 320)); }
+      else { timers.push(setTimeout(startRound, 500)); }
+    };
+    step();
+  }
+
+  function showFlash(kind, big, sub){
+    flash.className = 'flash show ' + kind;
+    $('flashBig').textContent = big;
+    $('flashSub').textContent = sub;
+  }
+  function hideFlash(){ flash.className = 'flash'; }
+  function escapeHtml(s){ return String(s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+  // ---- families render ----
+  function renderFamilies(){
+    const box = $('familiesBox');
+    box.innerHTML = '';
+    let decodedTotal = 0;
+    FAMILIES.forEach(f => {
+      const members = FAM_MEMBERS[f];
+      const decoded = members.filter(k => (DATA.familyDecoded[k]||0) >= 1).length;
+      decodedTotal += decoded;
+      const row = document.createElement('div');
+      row.className = 'fam-row';
+      const fname = document.createElement('div'); fname.className = 'fname'; fname.textContent = f;
+      const glyphs = document.createElement('div'); glyphs.className = 'glyphs';
+      members.forEach(k => {
+        const c = document.createElement('div');
+        c.className = 'fam-cell' + ((DATA.familyDecoded[k]||0) >= 1 ? ' lit' : '');
+        c.textContent = k;
+        c.title = k + (DATA.familyDecoded[k] ? ' — decoded '+DATA.familyDecoded[k]+'×' : ' — undecoded');
+        glyphs.appendChild(c);
+      });
+      const count = document.createElement('div');
+      count.className = 'fam-count' + (decoded===members.length ? ' done' : '');
+      count.textContent = decoded+'/'+members.length;
+      row.appendChild(fname); row.appendChild(glyphs); row.appendChild(count);
+      box.appendChild(row);
+    });
+    $('famMeter').textContent = decodedTotal+'/'+KEYS.length;
+  }
+
+  function updateRankPill(){
+    $('rankPill').textContent = curRank.name;
+    $('opHandle').textContent = DATA.handle || '—';
+  }
+
+  // ============================================================
+  //  INPUT
+  // ============================================================
+  function cellAt(clientX, clientY){
+    const r = canvas.getBoundingClientRect();
+    const x = clientX - r.left, y = clientY - r.top;
+    if(x<0||y<0||x>r.width||y>r.height) return -1;
+    const c = Math.floor(x/(r.width/N)), rr_ = Math.floor(y/(r.height/N));
+    if(c<0||c>=N||rr_<0||rr_>=N) return -1;
+    return rr_*N + c;
+  }
+  function applyCell(idx){
+    if(idx<0 || idx===lastCell) return;
+    lastCell = idx;
+    if(paintMode){
+      if(!player[idx]){ player[idx]=1; cells[idx].v = 1.6; igniteSound(); }
+      else { cells[idx].v = Math.max(cells[idx].v, 1.5); }
+    } else {
+      if(player[idx]){ player[idx]=0; }
+    }
+  }
+  function pointerDown(e){
+    if(phase!=='relax') return;
+    e.preventDefault();
+    const idx = cellAt(e.clientX, e.clientY);
+    if(idx<0) return;
+    drawing = true; lastCell = -1;
+    paintMode = player[idx] ? 0 : 1;
+    applyCell(idx);
+  }
+  function pointerMove(e){
+    if(!drawing || phase!=='relax') return;
+    const idx = cellAt(e.clientX, e.clientY);
+    applyCell(idx);
+  }
+  function pointerUp(){ drawing = false; lastCell = -1; }
+
+  canvas.addEventListener('pointerdown', pointerDown);
+  window.addEventListener('pointermove', pointerMove, { passive:false });
+  window.addEventListener('pointerup', pointerUp);
+  canvas.addEventListener('contextmenu', e=>e.preventDefault());
+
+  // ============================================================
+  //  MODALS
+  // ============================================================
+  function openModal(id){ $(id).classList.add('show'); }
+  function closeModal(id){ $(id).classList.remove('show'); }
+  function backdropClose(id){
+    $(id).addEventListener('click', e => { if(e.target.id === id) closeModal(id); });
+  }
+  backdropClose('handleModal'); backdropClose('statsModal'); backdropClose('helpModal');
+
+  // handle
+  function openHandleModal(){
+    $('handleInput').value = DATA.handle || '';
+    openModal('handleModal');
+    setTimeout(()=>$('handleInput').focus(), 100);
+  }
+  $('handleSave').addEventListener('click', () => {
+    let h = ($('handleInput').value || '').trim().toUpperCase().replace(/\s+/g,'_').slice(0,14);
+    if(h.length < 3){ h = 'ANON-'+Math.floor(1000+Math.random()*8999); }
+    DATA.handle = h; saveAll(); updateRankPill();
+    closeModal('handleModal');
+    if(!DATA.seenHelp){ DATA.seenHelp = true; saveAll(); openModal('helpModal'); }
+    else { setTimeout(boot, 200); }
+  });
+  $('handleSkip').addEventListener('click', () => {
+    DATA.handle = 'ANON-'+Math.floor(1000+Math.random()*8999); saveAll(); updateRankPill();
+    closeModal('handleModal');
+    if(!DATA.seenHelp){ DATA.seenHelp = true; saveAll(); openModal('helpModal'); }
+    else { setTimeout(boot, 200); }
+  });
+  $('handleInput').addEventListener('keydown', e => { if(e.key==='Enter') $('handleSave').click(); });
+
+  // stats
+  function openStats(){
+    $('dossierTotal').textContent = DATA.totalPatrons;
+    $('dossierStreak').textContent = DATA.bestStreak;
+    $('dossierSession').textContent = DATA.longestSess;
+    $('dossierRank').textContent = rankForTotal(DATA.totalPatrons).name;
+
+    // ladder
+    const ladder = $('ladder'); ladder.innerHTML = '';
+    const cur = rankForTotal(DATA.totalPatrons);
+    RANKS.forEach((r,i) => {
+      const reached = DATA.totalPatrons >= r.needs;
+      const next = RANKS[i+1];
+      const max = next ? next.needs : Math.max(r.needs, DATA.totalPatrons);
+      const min = r.needs;
+      const span = Math.max(1, max - min);
+      const within = Math.min(span, Math.max(0, DATA.totalPatrons - min));
+      const pct = next ? (within/span)*100 : 100;
+      const row = document.createElement('div');
+      row.className = 'rrow' + (reached?'':' locked') + (r.name===cur.name?' current':'');
+      row.innerHTML = `<div class="rn">${r.name}</div>
+        <div><div class="rb"><i style="width:${pct}%"></i></div></div>
+        <div class="rc">${next ? r.needs+'–'+(next.needs-1) : r.needs+'+' }</div>`;
+      ladder.appendChild(row);
+    });
+
+    // leaderboard
+    const body = $('lbBody'); body.innerHTML = '';
+    const head = document.createElement('div'); head.className = 'lb-row head';
+    head.innerHTML = '<div class="rk">#</div><div class="hd">OPERATOR</div><div class="va">PAT</div><div class="va">STR</div><div class="dt">RANK</div>';
+    body.appendChild(head);
+    if(!DATA.scores.length){
+      const empty = document.createElement('div'); empty.className = 'lb-empty';
+      empty.textContent = 'No runs logged. Boot the system and decode patrons to populate.';
+      body.appendChild(empty);
+    } else {
+      DATA.scores.slice(0,10).forEach((s,i) => {
+        const row = document.createElement('div'); row.className = 'lb-row' + (s.handle===DATA.handle?' me':'');
+        row.innerHTML = `<div class="rk">${i+1}</div>
+          <div class="hd">${escapeHtml(s.handle)}</div>
+          <div class="va">${s.patrons}</div>
+          <div class="va">${s.streak}</div>
+          <div class="dt">${escapeHtml(s.rank||'')}</div>`;
+        body.appendChild(row);
+      });
+    }
+    openModal('statsModal');
+  }
+
+  function scoreCardText(){
+    const top = DATA.scores[0];
+    if(!top) return null;
+    const url = window.location.href.split('#')[0];
+    return `PHOSPHOR_TRACING // OPERATOR ${top.handle}
+DECODED_PATRONS: ${top.patrons}
+RECALL_STREAK: ${top.streak}
+CLEARANCE: ${top.rank}
+LIFETIME: ${DATA.totalPatrons} patrons · best streak ${DATA.bestStreak}
+
+Tracing corrupted ASCII glyphs back into the static.
+Beat my run → ${url}`;
+  }
+  $('shareX').addEventListener('click', () => {
+    const card = scoreCardText();
+    if(!card){ log('NO SCORE :: decode at least one patron first'); return; }
+    const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(card);
+    window.open(url, '_blank', 'noopener');
+  });
+  $('copyScore').addEventListener('click', async () => {
+    const card = scoreCardText();
+    if(!card){ log('NO SCORE :: decode at least one patron first'); return; }
+    try { await navigator.clipboard.writeText(card); log('SCORECARD COPIED :: paste anywhere'); }
+    catch(e){ log('COPY FAILED :: clipboard unavailable'); }
+  });
+  $('resetData').addEventListener('click', () => {
+    if(confirm('Wipe all local progress, scores, and identity? This cannot be undone.')){
+      Object.values(LS).forEach(k => localStorage.removeItem(k));
+      DATA = {
+        handle:null, totalPatrons:0, bestStreak:0, longestSess:0,
+        familyDecoded:{}, scores:[], seenHelp:false, sound:true,
+      };
+      KEYS.forEach(k => DATA.familyDecoded[k] = 0);
+      curRank = RANKS[0];
+      sessionPatrons = 0; streak = 0;
+      updateRankPill(); renderFamilies();
+      $('patrons').textContent='00'; $('streak').textContent='00';
+      closeModal('statsModal');
+      log('LOCAL DATA WIPED :: cold start');
+    }
+  });
+
+  // ---- buttons / keys ----
+  bootBtn.addEventListener('click', boot);
+  clearBtn.addEventListener('click', clearBuffer);
+  recallBtn.addEventListener('click', triggerRecall);
+  statsBtn.addEventListener('click', openStats);
+  helpBtn.addEventListener('click', () => openModal('helpModal'));
+  $('statsClose').addEventListener('click', () => closeModal('statsModal'));
+  $('helpClose').addEventListener('click', () => closeModal('helpModal'));
+  $('helpClose2').addEventListener('click', () => {
+    closeModal('helpModal');
+    if(!started && DATA.handle) setTimeout(boot, 150);
+  });
+  sndBtn.addEventListener('click', () => {
+    audioOn = !audioOn; DATA.sound = audioOn; saveAll();
+    sndBtn.classList.toggle('on', audioOn);
+    sndBtn.textContent = 'SND ' + (audioOn?'◼':'◻');
+    if(audioOn){ ensureAudio(); blip(440,0.05,'square',0.05); }
+  });
+  window.addEventListener('keydown', e => {
+    // ignore when typing in inputs
+    if(e.target && e.target.tagName === 'INPUT') return;
+    if(e.key==='Enter' && !started){ boot(); }
+    else if(e.code==='Space'){ e.preventDefault(); if(phase==='relax') triggerRecall(); }
+    else if(e.key.toLowerCase()==='c'){ if(phase==='relax') clearBuffer(); }
+    else if(e.key==='Escape'){ closeModal('statsModal'); closeModal('helpModal'); }
+  });
+
+  // ---- init ----
+  const SESSION_ID = 's_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);
+  function init(){
+    resize();
+    reseedStatic(true);
+    renderFamilies();
+    updateRankPill();
+    sndBtn.classList.toggle('on', audioOn);
+    sndBtn.textContent = 'SND ' + (audioOn?'◼':'◻');
+    requestAnimationFrame(frame);
+  }
+  if(document.readyState==='complete' || document.readyState==='interactive') setTimeout(init, 30);
+  else window.addEventListener('DOMContentLoaded', () => setTimeout(init, 30));
+  window.addEventListener('load', () => setTimeout(resize, 100));
+})();
+</script>
+</body>
+</html>
